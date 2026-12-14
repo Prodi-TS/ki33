@@ -6,7 +6,7 @@ Siswa mengunggah 1 laporan PDF, 1 foto kampus, 1 foto perusahaan, lalu mencetak 
 
 ## Pasang (±15 menit)
 
-1. **Google Sheet baru** → Extensions → Apps Script → hapus isi, tempel `apps-script/Code.gs`.
+1. Buka spreadsheet **Database Kunjungan Industri XI Angkatan 34** (DOKUMEN / Custom Website; sudah berisi sheet Siswa, Guru, Pengumpulan, Riwayat) → Extensions → Apps Script → hapus isi, tempel `apps-script/Code.gs`.
 2. Jalankan fungsi `setup` (beri izin). Tiga sheet terbuat: `Siswa`, `Guru`, `Pengumpulan`. Tidak ada folder baru di Drive: upload masuk ke `DOKUMEN / Custom Website` (ID di `DEFAULT_FOLDER_ID`), nama file berawalan `KI34_`.
 3. Project Settings → Script properties → ubah `ADMIN_PASSWORD` (jangan biarkan `GANTI-INI`).
 4. Isi sheet `Siswa` (NIS, Nama, Kelas; kolom A format teks) dan `Guru` (Kelas; nama guru bisa diisi lewat web panitia). Hapus data contoh.

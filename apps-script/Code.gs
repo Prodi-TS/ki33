@@ -5,8 +5,9 @@
  */
 
 var SHEET_SISWA = 'Siswa';          // NIS | Nama | Kelas | PasswordHash (kosong = password awal = NIS)
-var SHEET_GURU = 'Guru';            // Kelas | Guru Pendamping
-var SHEET_KUMPUL = 'Pengumpulan';   // NIS | PDF_ID | FotoKampus_ID | FotoPerusahaan_ID | Waktu | Validasi | TglValidasi
+var SHEET_GURU = 'Guru';            // Kelas | Guru Pendamping 1 | Guru Pendamping 2
+var SHEET_KUMPUL = 'Pengumpulan';   // NIS | PDF_ID | FotoKampus_ID | FotoPerusahaan_ID | Waktu | Validasi | TglValidasi | UploadKe
+var SHEET_RIWAYAT = 'Riwayat';      // Waktu | NIS | Nama | Jenis | NamaFile | FileID | UploadKe
 // Folder DOKUMEN > Custom Website (semua upload web custom disimpan di sini, tanpa subfolder)
 var DEFAULT_FOLDER_ID = '1qL8tMX2n2qpD60SdCZXE2TJRzghelo2R';
 var MAX_PDF = 5 * 1024 * 1024;
@@ -29,13 +30,18 @@ function setup() {
   }
   var g = ss.getSheetByName(SHEET_GURU) || ss.insertSheet(SHEET_GURU);
   if (g.getLastRow() === 0) {
-    g.appendRow(['Kelas', 'Guru Pendamping']);
-    g.getRange(2, 1, 3, 2).setValues([['XI TJKT 1', ''], ['XI PPLG 1', ''], ['XI DKV 1', '']]);
+    g.appendRow(['Kelas', 'Guru Pendamping 1', 'Guru Pendamping 2']);
+    g.getRange(2, 1, 3, 3).setValues([['XI TJKT 1', '', ''], ['XI PPLG 1', '', ''], ['XI DKV 1', '', '']]);
   }
   var k = ss.getSheetByName(SHEET_KUMPUL) || ss.insertSheet(SHEET_KUMPUL);
   if (k.getLastRow() === 0) {
-    k.appendRow(['NIS', 'PDF_ID', 'FotoKampus_ID', 'FotoPerusahaan_ID', 'Waktu', 'Validasi', 'TglValidasi']);
+    k.appendRow(['NIS', 'PDF_ID', 'FotoKampus_ID', 'FotoPerusahaan_ID', 'Waktu', 'Validasi', 'TglValidasi', 'UploadKe']);
     k.getRange('A:A').setNumberFormat('@');
+  }
+  var h = ss.getSheetByName(SHEET_RIWAYAT) || ss.insertSheet(SHEET_RIWAYAT);
+  if (h.getLastRow() === 0) {
+    h.appendRow(['Waktu', 'NIS', 'Nama', 'Jenis', 'NamaFile', 'FileID', 'UploadKe']);
+    h.getRange('B:B').setNumberFormat('@');
   }
   var props = PropertiesService.getScriptProperties();
   // Tidak membuat folder baru: upload masuk ke DOKUMEN / Custom Website yang sudah ada.
@@ -96,10 +102,10 @@ function findSiswa(nis) {
   for (var i = 0; i < r.length; i++) if (String(r[i][0]).trim() === String(nis).trim()) return { nis: r[i][0], nama: r[i][1], kelas: r[i][2], pw: r[i][3] };
   return null;
 }
-function guruKelas(kelas) {
+function guruKelas(kelas) { // -> [guru1, guru2]
   var r = rows(SHEET_GURU);
-  for (var i = 0; i < r.length; i++) if (r[i][0] === kelas) return r[i][1];
-  return '';
+  for (var i = 0; i < r.length; i++) if (r[i][0] === kelas) return [r[i][1] || '', r[i][2] || ''];
+  return ['', ''];
 }
 function kumpulRow(nis) { // -> {row, vals} atau null
   var r = sheet(SHEET_KUMPUL).getDataRange().getDisplayValues();
@@ -109,9 +115,9 @@ function kumpulRow(nis) { // -> {row, vals} atau null
 function fileUrl(id) { return id ? 'https://drive.google.com/file/d/' + id + '/view' : ''; }
 function thumbUrl(id) { return id ? 'https://drive.google.com/thumbnail?id=' + id + '&sz=w800' : ''; }
 function lembar(s) {
-  var k = kumpulRow(s.nis), v = k ? k.vals : [];
+  var k = kumpulRow(s.nis), v = k ? k.vals : [], g = guruKelas(s.kelas);
   return {
-    nis: s.nis, nama: s.nama, kelas: s.kelas, guru: guruKelas(s.kelas),
+    nis: s.nis, nama: s.nama, kelas: s.kelas, guru1: g[0], guru2: g[1], uploadKe: Number(v[7] || 0),
     pdfUrl: fileUrl(v[1]), kampusUrl: thumbUrl(v[2]), perusahaanUrl: thumbUrl(v[3]),
     ada: { pdf: !!v[1], kampus: !!v[2], perusahaan: !!v[3] },
     waktu: v[4] || '', validasi: v[5] === 'Valid', tglValidasi: v[6] || ''
@@ -153,17 +159,24 @@ function aUpload(req) {
     var folder = DriveApp.getFolderById(PropertiesService.getScriptProperties().getProperty('FOLDER_ID'));
     var file = folder.createFile(Utilities.newBlob(bytes, mime, nama));
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-    var sh = sheet(SHEET_KUMPUL);
+    var sh = sheet(SHEET_KUMPUL), now = new Date().toISOString(), ids, ke;
     if (!cur) {
-      var baru = [s.nis, '', '', '', '', '', '']; baru[KINDS[kind]] = file.getId(); baru[4] = new Date().toISOString();
-      sh.appendRow(baru);
+      ids = ['', '', '']; ids[KINDS[kind] - 1] = file.getId(); ke = 0;
+      sh.appendRow([s.nis, ids[0], ids[1], ids[2], now, '', '', 0]);
       var last = sh.getLastRow(); sh.getRange(last, 1).setNumberFormat('@').setValue(s.nis);
+      cur = { row: last };
     } else {
       var old = cur.vals[KINDS[kind]];
       if (old) { try { DriveApp.getFileById(old).setTrashed(true); } catch (e) {} }
+      ids = [cur.vals[1], cur.vals[2], cur.vals[3]]; ids[KINDS[kind] - 1] = file.getId();
+      ke = Number(cur.vals[7] || 0);
       sh.getRange(cur.row, KINDS[kind] + 1).setValue(file.getId());
-      sh.getRange(cur.row, 5).setValue(new Date().toISOString());
+      sh.getRange(cur.row, 5).setValue(now);
     }
+    // Unggahan ke-N: bertambah setiap ada berkas yang diunggah/diganti setelah ketiga berkas lengkap
+    if (ids[0] && ids[1] && ids[2]) ke += 1;
+    sh.getRange(cur.row, 8).setValue(ke);
+    sheet(SHEET_RIWAYAT).appendRow([now, s.nis, s.nama, kind, nama, file.getId(), ke]);
     return lembar(s);
   } finally { lock.releaseLock(); }
 }
@@ -178,17 +191,17 @@ function aAdminLogin(req) {
 }
 function aAdminKelas(req) {
   session(req, 'admin');
-  return rows(SHEET_GURU).map(function (r) { return { kelas: r[0], guru: r[1] }; });
+  return rows(SHEET_GURU).map(function (r) { return { kelas: r[0], guru1: r[1] || '', guru2: r[2] || '' }; });
 }
 function aAdminList(req) {
   session(req, 'admin');
   return rows(SHEET_SISWA).filter(function (r) { return r[2] === req.kelas; })
-    .map(function (r) { var l = lembar({ nis: r[0], nama: r[1], kelas: r[2] }); return { nis: l.nis, nama: l.nama, ada: l.ada, validasi: l.validasi, waktu: l.waktu, pdfUrl: l.pdfUrl }; });
+    .map(function (r) { var l = lembar({ nis: r[0], nama: r[1], kelas: r[2] }); return { nis: l.nis, nama: l.nama, ada: l.ada, validasi: l.validasi, waktu: l.waktu, uploadKe: l.uploadKe, pdfUrl: l.pdfUrl }; });
 }
 function aSetGuru(req) {
   session(req, 'admin');
   var sh = sheet(SHEET_GURU), r = sh.getDataRange().getDisplayValues();
-  for (var i = 1; i < r.length; i++) if (r[i][0] === req.kelas) { sh.getRange(i + 1, 2).setValue(String(req.guru || '').slice(0, 100)); return true; }
+  for (var i = 1; i < r.length; i++) if (r[i][0] === req.kelas) { sh.getRange(i + 1, 2, 1, 2).setValues([[String(req.guru1 || '').slice(0, 100), String(req.guru2 || '').slice(0, 100)]]); return true; }
   throw new Error('Kelas tidak ditemukan');
 }
 function aSetValidasi(req) {
