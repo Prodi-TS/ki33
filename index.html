@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Validasi Kunjungan Industri</title>
+<script src="config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+:root{--red:#d71920;--ink:#1c1f26;--mut:#6b7280;--line:#e5e7eb;--bg:#f5f6f8;--ok:#15803d;--warn:#b45309}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+header.top{background:#fff;border-bottom:3px solid var(--red);padding:12px 20px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+header.top b{font-size:16px}header.top small{display:block;color:var(--mut)}
+main{max-width:920px;margin:20px auto;padding:0 16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:20px;margin-bottom:16px}
+h2{margin:0 0 12px;font-size:18px}
+label{display:block;font-weight:600;margin:12px 0 4px}
+input[type=text],input[type=password],select{width:100%;padding:10px 12px;border:1px solid #cbd5e1;border-radius:8px;font:inherit}
+button{font:inherit;padding:9px 16px;border:0;border-radius:8px;background:var(--red);color:#fff;cursor:pointer;font-weight:600}
+button.sec{background:#fff;color:var(--ink);border:1px solid #cbd5e1}
+button:disabled{opacity:.5;cursor:not-allowed}
+.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1}
+.err{color:#b91c1c;margin:10px 0 0;min-height:1em}.demo{background:#fef3c7;color:#92400e;padding:8px 12px;border-radius:8px;font-size:13px;margin-bottom:12px}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-size:13px;font-weight:600}
+.b-ok{background:#dcfce7;color:var(--ok)}.b-warn{background:#fef3c7;color:var(--warn)}.b-no{background:#f3f4f6;color:var(--mut)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media(max-width:700px){.grid{grid-template-columns:1fr}}
+.up{border:1px dashed #cbd5e1;border-radius:10px;padding:14px}
+.up h3{margin:0 0 6px;font-size:15px}.up img{width:100%;height:130px;object-fit:cover;border-radius:6px;margin:6px 0}
+.up .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+table.t{width:100%;border-collapse:collapse}table.t th,table.t td{padding:8px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.bar>*{flex:1;min-width:160px}.bar button{flex:none}
+
+/* ===== Lembar cetak ===== */
+.sheet{background:#fff;width:210mm;min-height:297mm;margin:0 auto 16px;padding:14mm 16mm;border:1px solid var(--line);font:12pt/1.4 "Times New Roman",serif;color:#000;page-break-after:always}
+.sheet .kop{text-align:center;border-bottom:3px double #000;padding-bottom:6px;margin-bottom:12px}
+.sheet .kop b{font-size:15pt;display:block}.sheet .kop span{font-size:10pt}
+.sheet h1{font-size:13pt;text-align:center;margin:8px 0 2px;text-transform:uppercase;text-decoration:underline}
+.sheet .sub{text-align:center;margin:0 0 12px;font-size:11pt}
+.sheet table.id td{padding:1px 6px 1px 0;vertical-align:top}.sheet table.id td:first-child{width:110px}
+.sheet h4{margin:14px 0 6px;font-size:11.5pt}
+.fotos{display:flex;gap:8mm;justify-content:center}.fotos figure{margin:0;flex:none;width:62mm;text-align:center}
+.fotos img{width:100%;height:42mm;object-fit:cover;border:1px solid #000}
+.fotos figcaption{font-size:10pt;margin-top:3px}
+.lap{display:flex;gap:10mm;align-items:center;border:1px solid #000;padding:8px}
+.lap .qr{width:32mm;height:32mm;flex:none}.lap .qr img,.lap .qr canvas{width:32mm!important;height:32mm!important}
+.lap .u{font-size:9.5pt;word-break:break-all}
+table.val{width:100%;border-collapse:collapse;margin-top:6px}
+table.val th,table.val td{border:1px solid #000;padding:6px;font-size:11pt;vertical-align:top}
+table.val th{background:#eee;text-align:center}
+table.val td.ttd{height:28mm}
+.stat{font-size:10pt;margin-top:4px}
+@media print{
+  body{background:#fff}header.top,.noprint,.card:not(.keep){display:none!important}
+  main{max-width:none;margin:0;padding:0}.sheet{border:0;margin:0;width:auto;min-height:0;padding:0;page-break-after:always}
+  @page{size:A4;margin:14mm 16mm}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div><b id="hTitle"></b><small id="hSub"></small></div>
+  <div id="hRight"></div>
+</header>
+<main id="app"></main>
+
+<script>
+const C = window.CONFIG, DEMO = !C.API_URL;
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let S = { token: null, role: null };
+try { const t = sessionStorage.getItem('ki'); if (t) S = JSON.parse(t); } catch (e) {}
+const save = () => { try { sessionStorage.setItem('ki', JSON.stringify(S)); } catch (e) {} };
+
+$('#hTitle').textContent = `Validasi ${C.JUDUL} – Kelas XI Angkatan ${C.ANGKATAN}`;
+$('#hSub').textContent = `${C.SEKOLAH} · TA ${C.TAHUN_AJARAN}`;
+
+/* ---------- API (nyata / demo) ---------- */
+async function api(action, data = {}) {
+  if (DEMO) return demoApi(action, data);
+  const r = await fetch(C.API_URL, { method: 'POST', body: JSON.stringify({ action, token: S.token, ...data }) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error);
+  return j.data;
+}
+const D = (() => { // data demo
+  const sis = [['2400001','Contoh Siswa Satu','XI TJKT 1'],['2400002','Contoh Siswa Dua','XI TJKT 1'],['2400004','Contoh Siswa Empat','XI PPLG 1']];
+  return { sis, guru: { 'XI TJKT 1': '', 'XI PPLG 1': '' }, k: {} };
+})();
+function demoL(nis) {
+  const s = D.sis.find(x => x[0] === nis); if (!s) throw new Error('NIS atau password salah');
+  const k = D.k[nis] || {};
+  return { nis, nama: s[1], kelas: s[2], guru: D.guru[s[2]], pdfUrl: k.pdf ? 'https://drive.google.com/file/d/DEMO/view' : '',
+    kampusUrl: k.kampus || '', perusahaanUrl: k.perusahaan || '', ada: { pdf: !!k.pdf, kampus: !!k.kampus, perusahaan: !!k.perusahaan },
+    validasi: !!k.valid, tglValidasi: k.tgl || '' };
+}
+async function demoApi(a, d) {
+  if (a === 'login') { if (d.password !== d.nis) throw new Error('NIS atau password salah'); return { token: 'demo-' + d.nis, siswa: demoL(d.nis) }; }
+  if (a === 'me') return demoL(S.token.slice(5));
+  if (a === 'upload') { const nis = S.token.slice(5); D.k[nis] = D.k[nis] || {}; if (D.k[nis].valid) throw new Error('Laporan sudah divalidasi, tidak bisa diubah');
+    D.k[nis][d.kind] = d.kind === 'pdf' ? 'pdf' : 'data:image/jpeg;base64,' + d.data; return demoL(nis); }
+  if (a === 'adminLogin') { if (d.password !== 'admin') throw new Error('Password salah (demo: admin)'); return { token: 'demo-admin' }; }
+  if (a === 'adminKelas') return Object.keys(D.guru).map(k => ({ kelas: k, guru: D.guru[k] }));
+  if (a === 'adminList') return D.sis.filter(x => x[2] === d.kelas).map(x => { const l = demoL(x[0]); return { nis: l.nis, nama: l.nama, ada: l.ada, validasi: l.validasi, pdfUrl: l.pdfUrl }; });
+  if (a === 'setGuru') { D.guru[d.kelas] = d.guru; return true; }
+  if (a === 'setValidasi') { const k = D.k[d.nis]; if (!k) throw new Error('Siswa belum mengumpulkan'); k.valid = d.valid; k.tgl = d.valid ? new Date().toISOString() : ''; return true; }
+  if (a === 'adminLembar') return D.sis.filter(x => x[2] === d.kelas).map(x => demoL(x[0])).filter(l => l.ada.pdf && l.ada.kampus && l.ada.perusahaan);
+}
+
+/* ---------- Util ---------- */
+const tgl = iso => iso ? new Date(iso).toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+const fileToB64 = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1]); r.onerror = rej; r.readAsDataURL(f); });
+async function compress(file, max = 1280) {
+  const url = URL.createObjectURL(file), img = new Image();
+  await new Promise((res, rej) => { img.onload = res; img.onerror = () => rej(new Error('Gambar tidak bisa dibaca')); img.src = url; });
+  const sc = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+  c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+  return c.toDataURL('image/jpeg', 0.82).split(',')[1];
+}
+function setRight() {
+  $('#hRight').innerHTML = S.token ? '<button class="sec" id="out">Keluar</button>' : '';
+  if (S.token) $('#out').onclick = () => { S = { token: null, role: null }; save(); route(); };
+}
+const demoBanner = () => DEMO ? '<div class="demo">MODE DEMO – data contoh, tidak tersimpan. Login siswa: NIS 2400001, password 2400001. Panitia: password <b>admin</b>.</div>' : '';
+
+/* ---------- Login ---------- */
+function viewLogin(tab = 'siswa') {
+  $('#app').innerHTML = `<div class="card" style="max-width:420px;margin:30px auto">${demoBanner()}
+    <div class="tabs"><button class="${tab==='siswa'?'':'sec'}" data-t="siswa">Siswa</button><button class="${tab==='admin'?'':'sec'}" data-t="admin">Panitia</button></div>
+    <form id="f">${tab === 'siswa' ? `<label>NIS</label><input type="text" id="nis" inputmode="numeric" autocomplete="username" required>
+    <label>Password</label><input type="password" id="pw" autocomplete="current-password" required>
+    <p style="color:var(--mut);font-size:13px;margin:6px 0 0">Password awal sama dengan NIS.</p>` :
+    `<label>Password panitia</label><input type="password" id="pw" required>`}
+    <p class="err" id="err"></p><button style="width:100%;margin-top:8px">Masuk</button></form></div>`;
+  document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => viewLogin(b.dataset.t));
+  $('#f').onsubmit = async e => {
+    e.preventDefault(); const btn = e.target.querySelector('button:last-child'); btn.disabled = true; $('#err').textContent = '';
+    try {
+      if (tab === 'siswa') { const r = await api('login', { nis: $('#nis').value.trim(), password: $('#pw').value }); S = { token: r.token, role: 'siswa' }; }
+      else { const r = await api('adminLogin', { password: $('#pw').value }); S = { token: r.token, role: 'admin' }; }
+      save(); route();
+    } catch (er) { $('#err').textContent = er.message; btn.disabled = false; }
+  };
+}
+
+/* ---------- Lembar cetak ---------- */
+function sheetHTML(d) {
+  return `<section class="sheet">
+  <div class="kop"><b>${esc(C.SEKOLAH.toUpperCase())}</b><span>Lembar Validasi Kunjungan Industri</span></div>
+  <h1>Lembar Validasi ${esc(C.JUDUL)}</h1>
+  <p class="sub">Kelas XI · Angkatan ${esc(C.ANGKATAN)} · Tahun Ajaran ${esc(C.TAHUN_AJARAN)}</p>
+  <table class="id"><tr><td>Nama</td><td>: ${esc(d.nama)}</td></tr><tr><td>NIS</td><td>: ${esc(d.nis)}</td></tr><tr><td>Kelas</td><td>: ${esc(d.kelas)}</td></tr></table>
+  <h4>A. Dokumentasi Kunjungan</h4>
+  <div class="fotos">
+    <figure><img src="${esc(d.kampusUrl)}" alt=""><figcaption>Kunjungan ke Kampus</figcaption></figure>
+    <figure><img src="${esc(d.perusahaanUrl)}" alt=""><figcaption>Kunjungan ke Perusahaan</figcaption></figure>
+  </div>
+  <h4>B. Laporan Kunjungan (PDF)</h4>
+  <div class="lap"><div class="qr" data-url="${esc(d.pdfUrl)}"></div>
+    <div><div>Pindai kode QR untuk membuka laporan.</div><div class="u">${esc(d.pdfUrl)}</div></div></div>
+  <h4>C. Validasi Guru Pendamping</h4>
+  <table class="val"><tr><th style="width:34%">Guru Pendamping</th><th style="width:22%">Tanggal</th><th>Tanda Tangan</th></tr>
+  <tr><td class="ttd">${esc(d.guru || '..........................................')}</td><td>${d.validasi ? esc(tgl(d.tglValidasi)) : ''}</td><td></td></tr></table>
+  <p class="stat">${d.validasi ? 'Status: tervalidasi oleh panitia.' : ''}</p>
+  </section>`;
+}
+function renderQR(root) {
+  root.querySelectorAll('.qr[data-url]').forEach(el => { if (el.dataset.url && window.QRCode) new QRCode(el, { text: el.dataset.url, width: 256, height: 256, correctLevel: QRCode.CorrectLevel.M }); });
+}
+async function waitImages(root) {
+  await Promise.all([...root.querySelectorAll('img')].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+}
+async function showSheets(list, back) {
+  $('#app').innerHTML = `<div class="card keep noprint" style="display:flex;gap:8px;align-items:center;justify-content:space-between"><button class="sec" id="bk">← Kembali</button>
+    <span style="color:var(--mut)">${list.length} lembar</span><button id="pr">Cetak / Simpan PDF</button></div><div id="sheets">${list.map(sheetHTML).join('') || '<div class="card">Belum ada lembar lengkap.</div>'}</div>`;
+  renderQR($('#sheets')); $('#bk').onclick = back;
+  $('#pr').onclick = async () => { await waitImages($('#sheets')); window.print(); };
+}
+
+/* ---------- Siswa ---------- */
+async function viewSiswa() {
+  $('#app').innerHTML = '<div class="card">Memuat…</div>';
+  let d; try { d = await api('me'); } catch (e) { S = { token: null }; save(); return route(); }
+  const lengkap = d.ada.pdf && d.ada.kampus && d.ada.perusahaan;
+  const st = d.validasi ? '<span class="badge b-ok">Tervalidasi</span>' : lengkap ? '<span class="badge b-warn">Lengkap – menunggu validasi guru</span>' : '<span class="badge b-no">Belum lengkap</span>';
+  const kartu = (k, judul, acc, hint) => `<div class="up"><h3>${judul}</h3>
+    ${k !== 'pdf' && d[k + 'Url'] ? `<img src="${esc(d[k + 'Url'])}" alt="">` : ''}
+    <div>${d.ada[k] ? '<span class="badge b-ok">Sudah diunggah</span>' : '<span class="badge b-no">Belum</span>'}</div>
+    ${k === 'pdf' && d.pdfUrl ? `<div style="margin-top:6px"><a href="${esc(d.pdfUrl)}" target="_blank" rel="noopener">Buka PDF</a></div>` : ''}
+    <div class="row"><input type="file" accept="${acc}" data-k="${k}" ${d.validasi ? 'disabled' : ''}></div>
+    <div style="font-size:12px;color:var(--mut);margin-top:4px">${hint}</div><p class="err" data-e="${k}"></p></div>`;
+  $('#app').innerHTML = `<div class="card">${demoBanner()}<h2>${esc(d.nama)}</h2>
+    <div style="color:var(--mut)">NIS ${esc(d.nis)} · ${esc(d.kelas)}</div><div style="margin-top:8px">${st}</div></div>
+    <div class="card"><h2>Unggah berkas</h2><div class="grid">
+    ${kartu('pdf', '1. Laporan (PDF)', 'application/pdf', 'PDF, maks 5 MB')}
+    ${kartu('kampus', '2. Foto kunjungan kampus', 'image/jpeg,image/png', 'JPG/PNG, otomatis dikecilkan')}
+    ${kartu('perusahaan', '3. Foto kunjungan perusahaan', 'image/jpeg,image/png', 'JPG/PNG, otomatis dikecilkan')}</div>
+    <p style="color:var(--mut);font-size:13px">Berkas dapat diganti dengan unggah ulang sebelum divalidasi.</p></div>
+    <div class="card"><button id="lh" ${lengkap ? '' : 'disabled'}>Lihat &amp; cetak lembar validasi</button>
+    <span style="color:var(--mut);font-size:13px;margin-left:8px">${lengkap ? 'Cetak lalu serahkan ke guru pendamping untuk ditandatangani.' : 'Aktif setelah ketiga berkas diunggah.'}</span></div>`;
+  document.querySelectorAll('input[type=file]').forEach(inp => inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return; const k = inp.dataset.k, er = $(`[data-e=${k}]`); er.textContent = '';
+    try {
+      let data;
+      if (k === 'pdf') { if (f.type !== 'application/pdf') throw new Error('Berkas harus PDF'); if (f.size > 5 * 1024 * 1024) throw new Error('Maks 5 MB'); data = await fileToB64(f); }
+      else { if (!/^image\/(jpeg|png)$/.test(f.type)) throw new Error('Foto harus JPG/PNG'); data = await compress(f); }
+      inp.disabled = true; er.style.color = 'var(--mut)'; er.textContent = 'Mengunggah…';
+      await api('upload', { kind: k, data }); viewSiswa();
+    } catch (e) { er.style.color = ''; er.textContent = e.message; inp.disabled = false; inp.value = ''; }
+  });
+  $('#lh').onclick = () => showSheets([d], viewSiswa);
+}
+
+/* ---------- Panitia ---------- */
+async function viewAdmin(kelas) {
+  let ks; try { ks = await api('adminKelas'); } catch (e) { S = { token: null }; save(); return route(); }
+  kelas = kelas || ks[0]?.kelas; const cur = ks.find(k => k.kelas === kelas) || {};
+  const list = kelas ? await api('adminList', { kelas }) : [];
+  const ck = b => b ? '✓' : '–';
+  $('#app').innerHTML = `<div class="card">${demoBanner()}<h2>Rekap per kelas</h2>
+    <div class="bar"><div><label>Kelas</label><select id="kl">${ks.map(k => `<option ${k.kelas === kelas ? 'selected' : ''}>${esc(k.kelas)}</option>`).join('')}</select></div>
+    <div><label>Guru pendamping</label><input type="text" id="gr" value="${esc(cur.guru || '')}" placeholder="Nama guru pendamping"></div>
+    <button id="sg">Simpan guru</button><button class="sec" id="pa">Cetak semua lembar</button></div></div>
+    <div class="card"><table class="t"><tr><th>NIS</th><th>Nama</th><th>PDF</th><th>Kampus</th><th>Perusahaan</th><th>Status</th><th></th></tr>
+    ${list.map(r => { const lg = r.ada.pdf && r.ada.kampus && r.ada.perusahaan; return `<tr><td>${esc(r.nis)}</td><td>${esc(r.nama)}</td><td>${ck(r.ada.pdf)}</td><td>${ck(r.ada.kampus)}</td><td>${ck(r.ada.perusahaan)}</td>
+    <td>${r.validasi ? '<span class="badge b-ok">Valid</span>' : lg ? '<span class="badge b-warn">Menunggu</span>' : '<span class="badge b-no">Belum lengkap</span>'}</td>
+    <td>${lg ? `<button class="sec" data-v="${esc(r.nis)}" data-on="${r.validasi ? 0 : 1}">${r.validasi ? 'Batalkan' : 'Validasi'}</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="7">Tidak ada siswa.</td></tr>'}</table></div>`;
+  $('#kl').onchange = e => viewAdmin(e.target.value);
+  $('#sg').onclick = async () => { try { await api('setGuru', { kelas, guru: $('#gr').value.trim() }); $('#sg').textContent = 'Tersimpan ✓'; } catch (e) { alert(e.message); } };
+  $('#pa').onclick = async () => showSheets(await api('adminLembar', { kelas }), () => viewAdmin(kelas));
+  document.querySelectorAll('[data-v]').forEach(b => b.onclick = async () => { try { await api('setValidasi', { nis: b.dataset.v, valid: b.dataset.on === '1' }); viewAdmin(kelas); } catch (e) { alert(e.message); } });
+}
+
+function route() { setRight(); if (!S.token) return viewLogin(); S.role === 'admin' ? viewAdmin() : viewSiswa(); }
+route();
+</script>
+</body>
+</html>
