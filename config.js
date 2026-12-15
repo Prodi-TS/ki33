@@ -1,7 +1,7 @@
 // Isi API_URL dengan URL Web App Apps Script (berakhiran /exec).
 // Dikosongkan = MODE DEMO (data contoh di browser, tidak tersimpan ke Google).
 window.CONFIG = {
-  API_URL: '',
+  API_URL: 'https://script.google.com/macros/s/AKfycbwsBHy0xOPlvVA-a127bB2qrvWMwzP3KGLNnu8jau4Snv4EmAJ8WkZ71gHqH2-qNoCHzw/exec',
   SEKOLAH: 'SMK Telkom Jakarta',
   TAHUN_AJARAN: '2026/2027',
   ANGKATAN: '34',
