@@ -85,8 +85,8 @@ async function api(action, data = {}) {
   return j.data;
 }
 const D = (() => { // data demo
-  const sis = [['2400001','Contoh Siswa Satu','XI TJKT 1'],['2400002','Contoh Siswa Dua','XI TJKT 1'],['2400004','Contoh Siswa Empat','XI PPLG 1']];
-  return { sis, guru: { 'XI TJKT 1': ['', ''], 'XI PPLG 1': ['', ''] }, k: {} };
+  const sis = [['2400001','Contoh Siswa Satu','XI TJKT 1'],['2400002','Contoh Siswa Dua','XI TJKT 1'],['2400003','Contoh Siswa Tiga','XI TJKT 1'],['2400004','Contoh Siswa Empat','XI PPLG 1'],['2400005','Contoh Siswa Lima','XI PPLG 1']];
+  return { sis, guru: { 'XI TJKT 1': ['Bpk. Contoh, S.Kom', 'Ibu Dua, S.T.'], 'XI PPLG 1': ['Bpk. Contoh, S.Kom', ''] }, k: {} };
 })();
 function demoL(nis) {
   const s = D.sis.find(x => x[0] === nis); if (!s) throw new Error('NIS atau password salah');
@@ -102,6 +102,9 @@ async function demoApi(a, d) {
     const k = D.k[nis]; k[d.kind] = d.kind === 'pdf' ? 'pdf' : 'data:image/jpeg;base64,' + d.data;
     k.waktu = new Date().toISOString(); if (k.pdf && k.kampus && k.perusahaan) k.ke = (k.ke || 0) + 1; return demoL(nis); }
   if (a === 'buka') { if (d.kode !== 'demo01') throw new Error('Tautan tidak ditemukan'); return { url: 'about:blank#demo-pdf' }; }
+  if (a === 'rekapGuru') { const per = {}; D.sis.forEach(x => { const l = demoL(x[0]); (per[l.kelas] = per[l.kelas] || []).push({ nis: l.nis, nama: l.nama, kelas: l.kelas, ada: l.ada, validasi: l.validasi, uploadKe: l.uploadKe }); });
+    const out = {}; Object.keys(D.guru).forEach(k => D.guru[k].filter(Boolean).forEach(n => { const o = out[n] = out[n] || { nama: n, kelas: [], siswa: [] }; if (!o.kelas.includes(k)) { o.kelas.push(k); o.siswa = o.siswa.concat(per[k] || []); } }));
+    return { guru: Object.values(out), tanpaGuru: Object.keys(per).filter(k => !D.guru[k].some(Boolean)).flatMap(k => per[k]) }; }
   if (a === 'adminLogin') { if (d.password !== 'admin') throw new Error('Password salah (demo: admin)'); return { token: 'demo-admin' }; }
   if (a === 'adminKelas') return Object.keys(D.guru).map(k => ({ kelas: k, guru1: D.guru[k][0], guru2: D.guru[k][1] }));
   if (a === 'adminList') return D.sis.filter(x => x[2] === d.kelas).map(x => { const l = demoL(x[0]); return { nis: l.nis, nama: l.nama, ada: l.ada, validasi: l.validasi, uploadKe: l.uploadKe, pdfUrl: l.pdfUrl }; });
@@ -130,11 +133,11 @@ const demoBanner = () => DEMO ? '<div class="demo">MODE DEMO – data contoh, ti
 /* ---------- Login ---------- */
 function viewLogin(tab = 'siswa') {
   $('#app').innerHTML = `<div class="card" style="max-width:420px;margin:30px auto">${demoBanner()}
-    <div class="tabs"><button class="${tab==='siswa'?'':'sec'}" data-t="siswa">Siswa</button><button class="${tab==='admin'?'':'sec'}" data-t="admin">Panitia</button></div>
+    <div class="tabs"><button class="${tab==='siswa'?'':'sec'}" data-t="siswa">Siswa</button><button class="${tab==='admin'?'':'sec'}" data-t="admin">Guru / Panitia</button></div>
     <form id="f">${tab === 'siswa' ? `<label>NIS</label><input type="text" id="nis" inputmode="numeric" autocomplete="username" required>
     <label>Password</label><input type="password" id="pw" autocomplete="current-password" required>
     <p style="color:var(--mut);font-size:13px;margin:6px 0 0">Password awal sama dengan NIS.</p>` :
-    `<label>Password panitia</label><input type="password" id="pw" required>`}
+    `<label>Password guru / panitia</label><input type="password" id="pw" required>`}
     <p class="err" id="err"></p><button style="width:100%;margin-top:8px">Masuk</button></form></div>`;
   document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => viewLogin(b.dataset.t));
   $('#f').onsubmit = async e => {
@@ -230,13 +233,63 @@ async function viewSiswa() {
   $('#lh').onclick = () => showSheets([d], viewSiswa);
 }
 
+/* ---------- Guru / Panitia ---------- */
+const adminNav = a => `<div class="tabs noprint"><button class="${a === 'kelas' ? '' : 'sec'}" data-nav="kelas">Rekap per kelas</button><button class="${a === 'guru' ? '' : 'sec'}" data-nav="guru">Rekap per guru</button></div>`;
+const bindNav = () => document.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => b.dataset.nav === 'guru' ? viewRekapGuru() : viewAdmin());
+const lengkapS = s => s.ada.pdf && s.ada.kampus && s.ada.perusahaan;
+const kurangS = s => [!s.ada.pdf && 'PDF', !s.ada.kampus && 'foto kampus', !s.ada.perusahaan && 'foto perusahaan'].filter(Boolean).join(', ');
+const urut = (a, b) => a.kelas.localeCompare(b.kelas, 'id', { numeric: true }) || a.nama.localeCompare(b.nama, 'id');
+function tglJam() { const d = new Date(); return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' }) + ' ' + d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace(':', '.'); }
+function teksBelum(nama, siswa) {
+  const belum = siswa.filter(s => !lengkapS(s)).sort(urut), url = location.origin + location.pathname.replace(/index\.html$/, '');
+  const kepala = `*Rekap ${C.JUDUL} Kelas XI Angkatan ${C.ANGKATAN}*\nGuru pendamping: ${nama}\nPer ${tglJam()}\n`;
+  if (!belum.length) return kepala + `\nSemua siswa (${siswa.length}) sudah mengumpulkan ✅`;
+  return kepala + `Belum mengumpulkan: *${belum.length} dari ${siswa.length} siswa*\n\n` +
+    belum.map((s, i) => `${i + 1}. ${s.nama} (${s.kelas})`).join('\n') +
+    `\n\nMohon segera mengumpulkan laporan melalui:\n${url}`;
+}
+async function salin(teks) {
+  try { await navigator.clipboard.writeText(teks); return true; } catch (e) {}
+  const t = document.createElement('textarea'); t.value = teks; t.style.position = 'fixed'; t.style.opacity = '0'; document.body.appendChild(t); t.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} t.remove(); return ok;
+}
+async function viewRekapGuru(pilih) {
+  let r; try { r = await api('rekapGuru'); } catch (e) { if (/Sesi|izin/.test(e.message)) { S = { token: null }; save(); return route(); } alert(e.message); return; }
+  const daftar = [...r.guru];
+  if (r.tanpaGuru.length) daftar.push({ nama: '(Belum ada guru pendamping)', kelas: [...new Set(r.tanpaGuru.map(s => s.kelas))], siswa: r.tanpaGuru, tanpa: true });
+  const g = pilih != null ? daftar[pilih] : null;
+  let isi;
+  if (!g) {
+    isi = `<div class="card"><h2>Pilih guru pendamping</h2>${daftar.length ? '' : '<p>Belum ada guru pendamping. Isi nama guru di menu Rekap per kelas.</p>'}
+      <table class="t"><tr><th>Guru pendamping</th><th>Kelas</th><th>Siswa</th><th>Belum mengumpulkan</th></tr>
+      ${daftar.map((x, i) => { const b = x.siswa.filter(s => !lengkapS(s)).length; return `<tr style="cursor:pointer" data-g="${i}"><td><a href="#" data-g="${i}">${esc(x.nama)}</a></td><td>${esc(x.kelas.join(', '))}</td><td>${x.siswa.length}</td>
+      <td>${b ? `<span class="badge b-warn">${b} siswa</span>` : '<span class="badge b-ok">Semua sudah</span>'}</td></tr>`; }).join('')}</table></div>`;
+  } else {
+    const sudah = g.siswa.filter(lengkapS).sort(urut), belum = g.siswa.filter(s => !lengkapS(s)).sort(urut);
+    isi = `<div class="card"><button class="sec" id="kb">← Semua guru</button><h2 style="margin-top:12px">${esc(g.nama)}</h2>
+      <div style="color:var(--mut)">Kelas: ${esc(g.kelas.join(', '))}</div>
+      <div style="margin-top:8px"><span class="badge b-ok">Sudah ${sudah.length}</span> <span class="badge b-warn">Belum ${belum.length}</span> <span class="badge b-no">Total ${g.siswa.length}</span></div></div>
+      <div class="card"><h2>Belum mengumpulkan (${belum.length})</h2>
+      ${belum.length ? `<table class="t"><tr><th>No</th><th>Nama</th><th>Kelas</th><th>Yang belum diunggah</th></tr>${belum.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.nama)}</td><td>${esc(s.kelas)}</td><td>${esc(kurangS(s))}</td></tr>`).join('')}</table>` : '<p>Semua siswa sudah mengumpulkan 🎉</p>'}
+      <div style="margin-top:12px"><button id="sl">Salin Daftar yang belum mengumpulkan</button> <span id="slm" style="color:var(--ok);font-size:13px"></span></div></div>
+      <div class="card"><h2>Sudah mengumpulkan (${sudah.length})</h2>
+      ${sudah.length ? `<table class="t"><tr><th>No</th><th>Nama</th><th>Kelas</th><th>Status</th></tr>${sudah.map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s.nama)}</td><td>${esc(s.kelas)}</td><td>${s.validasi ? '<span class="badge b-ok">Valid</span>' : '<span class="badge b-warn">Menunggu validasi</span>'}</td></tr>`).join('')}</table>` : '<p style="color:var(--mut)">Belum ada.</p>'}</div>`;
+  }
+  $('#app').innerHTML = adminNav('guru') + isi; bindNav();
+  document.querySelectorAll('[data-g]').forEach(el => el.onclick = e => { e.preventDefault(); e.stopPropagation(); viewRekapGuru(Number(el.dataset.g)); });
+  if (g) {
+    $('#kb').onclick = () => viewRekapGuru();
+    $('#sl').onclick = async () => { const ok = await salin(teksBelum(g.nama, g.siswa)); $('#slm').style.color = ok ? 'var(--ok)' : '#b91c1c'; $('#slm').textContent = ok ? 'Tersalin ✓ — tempel di WhatsApp' : 'Gagal menyalin, salin manual dari daftar di atas'; };
+  }
+}
+
 /* ---------- Panitia ---------- */
 async function viewAdmin(kelas) {
   let ks; try { ks = await api('adminKelas'); } catch (e) { S = { token: null }; save(); return route(); }
   kelas = kelas || ks[0]?.kelas; const cur = ks.find(k => k.kelas === kelas) || {};
   const list = kelas ? await api('adminList', { kelas }) : [];
   const ck = b => b ? '✓' : '–';
-  $('#app').innerHTML = `<div class="card">${demoBanner()}<h2>Rekap per kelas</h2>
+  $('#app').innerHTML = `${adminNav('kelas')}<div class="card">${demoBanner()}<h2>Rekap per kelas</h2>
     <div class="bar"><div><label>Kelas</label><select id="kl">${ks.map(k => `<option ${k.kelas === kelas ? 'selected' : ''}>${esc(k.kelas)}</option>`).join('')}</select></div>
     <div><label>Guru pendamping 1</label><input type="text" id="g1" value="${esc(cur.guru1 || '')}" placeholder="Nama guru pendamping 1"></div>
     <div><label>Guru pendamping 2</label><input type="text" id="g2" value="${esc(cur.guru2 || '')}" placeholder="Nama guru pendamping 2"></div>
@@ -245,7 +298,7 @@ async function viewAdmin(kelas) {
     ${list.map(r => { const lg = r.ada.pdf && r.ada.kampus && r.ada.perusahaan; return `<tr><td>${esc(r.nis)}</td><td>${esc(r.nama)}</td><td>${ck(r.ada.pdf)}</td><td>${ck(r.ada.kampus)}</td><td>${ck(r.ada.perusahaan)}</td><td>${r.uploadKe || '–'}</td>
     <td>${r.validasi ? '<span class="badge b-ok">Valid</span>' : lg ? '<span class="badge b-warn">Menunggu</span>' : '<span class="badge b-no">Belum lengkap</span>'}</td>
     <td>${lg ? `<button class="sec" data-v="${esc(r.nis)}" data-on="${r.validasi ? 0 : 1}">${r.validasi ? 'Batalkan' : 'Validasi'}</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="8">Tidak ada siswa.</td></tr>'}</table></div>`;
-  $('#kl').onchange = e => viewAdmin(e.target.value);
+  bindNav(); $('#kl').onchange = e => viewAdmin(e.target.value);
   $('#sg').onclick = async () => { try { await api('setGuru', { kelas, guru1: $('#g1').value.trim(), guru2: $('#g2').value.trim() }); $('#sg').textContent = 'Tersimpan ✓'; } catch (e) { alert(e.message); } };
   $('#pa').onclick = async () => showSheets(await api('adminLembar', { kelas }), () => viewAdmin(kelas));
   document.querySelectorAll('[data-v]').forEach(b => b.onclick = async () => { try { await api('setValidasi', { nis: b.dataset.v, valid: b.dataset.on === '1' }); viewAdmin(kelas); } catch (e) { alert(e.message); } });
