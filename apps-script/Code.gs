@@ -84,6 +84,11 @@ function newKode() {
   }
   throw new Error('Gagal membuat kode tautan');
 }
+function ensureKode(row) {
+  var cell = sheet(SHEET_KUMPUL).getRange(row, 9), cur = String(cell.getDisplayValue() || '');
+  if (cur) return cur; // sudah dibuat proses lain
+  var kode = newKode(); cell.setValue(kode); return kode;
+}
 function aBuka(req) { // publik: kode -> link PDF terbaru siswa
   var kode = String(req.kode || '').trim().toLowerCase();
   if (!/^[a-z0-9]{6}$/.test(kode)) throw new Error('Tautan tidak valid');
@@ -136,6 +141,7 @@ function fileUrl(id) { return id ? 'https://drive.google.com/file/d/' + id + '/v
 function thumbUrl(id) { return id ? 'https://drive.google.com/thumbnail?id=' + id + '&sz=w800' : ''; }
 function lembar(s) {
   var k = kumpulRow(s.nis), v = k ? k.vals : [], g = guruKelas(s.kelas);
+  if (k && v[1] && !v[8]) v[8] = ensureKode(k.row); // unggahan lama yang belum punya kode
   return {
     nis: s.nis, nama: s.nama, kelas: s.kelas, guru1: g[0], guru2: g[1], uploadKe: Number(v[7] || 0), kode: v[8] || '',
     pdfUrl: fileUrl(v[1]), kampusUrl: thumbUrl(v[2]), perusahaanUrl: thumbUrl(v[3]),
