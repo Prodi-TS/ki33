@@ -6,7 +6,7 @@
 
 var SHEET_SISWA = 'Siswa';          // NIS | Nama | Kelas | PasswordHash (kosong = password awal = NIS)
 var SHEET_GURU = 'Guru';            // Kelas | Guru Pendamping 1 | Guru Pendamping 2
-var SHEET_KUMPUL = 'Pengumpulan';   // NIS | PDF_ID | FotoKampus_ID | FotoPerusahaan_ID | Waktu | Validasi | TglValidasi | UploadKe
+var SHEET_KUMPUL = 'Pengumpulan';   // NIS | PDF_ID | FotoKampus_ID | FotoPerusahaan_ID | Waktu | Validasi | TglValidasi | UploadKe | Kode
 var SHEET_RIWAYAT = 'Riwayat';      // Waktu | NIS | Nama | Jenis | NamaFile | FileID | UploadKe
 // Folder DOKUMEN > Custom Website (semua upload web custom disimpan di sini, tanpa subfolder)
 var DEFAULT_FOLDER_ID = '1qL8tMX2n2qpD60SdCZXE2TJRzghelo2R';
@@ -35,9 +35,10 @@ function setup() {
   }
   var k = ss.getSheetByName(SHEET_KUMPUL) || ss.insertSheet(SHEET_KUMPUL);
   if (k.getLastRow() === 0) {
-    k.appendRow(['NIS', 'PDF_ID', 'FotoKampus_ID', 'FotoPerusahaan_ID', 'Waktu', 'Validasi', 'TglValidasi', 'UploadKe']);
+    k.appendRow(['NIS', 'PDF_ID', 'FotoKampus_ID', 'FotoPerusahaan_ID', 'Waktu', 'Validasi', 'TglValidasi', 'UploadKe', 'Kode']);
     k.getRange('A:A').setNumberFormat('@');
   }
+  if (!k.getRange(1, 9).getValue()) k.getRange(1, 9).setValue('Kode'); // untuk sheet versi lama
   var h = ss.getSheetByName(SHEET_RIWAYAT) || ss.insertSheet(SHEET_RIWAYAT);
   if (h.getLastRow() === 0) {
     h.appendRow(['Waktu', 'NIS', 'Nama', 'Jenis', 'NamaFile', 'FileID', 'UploadKe']);
@@ -69,8 +70,27 @@ function out(o) { return ContentService.createTextOutput(JSON.stringify(o)).setM
 var ACTIONS = {
   login: aLogin, me: aMe, upload: aUpload,
   adminLogin: aAdminLogin, adminKelas: aAdminKelas, adminList: aAdminList,
-  setGuru: aSetGuru, setValidasi: aSetValidasi, adminLembar: aAdminLembar
+  setGuru: aSetGuru, setValidasi: aSetValidasi, adminLembar: aAdminLembar,
+  buka: aBuka
 };
+
+/* ---------- Tautan pendek (dipakai QR) ---------- */
+function newKode() {
+  var abc = 'abcdefghjkmnpqrstuvwxyz23456789', pakai = {};
+  sheet(SHEET_KUMPUL).getDataRange().getDisplayValues().forEach(function (r) { if (r[8]) pakai[r[8]] = 1; });
+  for (var n = 0; n < 50; n++) {
+    var k = ''; for (var i = 0; i < 6; i++) k += abc.charAt(Math.floor(Math.random() * abc.length));
+    if (!pakai[k]) return k;
+  }
+  throw new Error('Gagal membuat kode tautan');
+}
+function aBuka(req) { // publik: kode -> link PDF terbaru siswa
+  var kode = String(req.kode || '').trim().toLowerCase();
+  if (!/^[a-z0-9]{6}$/.test(kode)) throw new Error('Tautan tidak valid');
+  var r = sheet(SHEET_KUMPUL).getDataRange().getDisplayValues();
+  for (var i = 1; i < r.length; i++) if (r[i][8] === kode && r[i][1]) return { url: fileUrl(r[i][1]) };
+  throw new Error('Tautan tidak ditemukan');
+}
 
 /* ---------- Util ---------- */
 function sheet(n) { return SpreadsheetApp.getActiveSpreadsheet().getSheetByName(n); }
@@ -117,7 +137,7 @@ function thumbUrl(id) { return id ? 'https://drive.google.com/thumbnail?id=' + i
 function lembar(s) {
   var k = kumpulRow(s.nis), v = k ? k.vals : [], g = guruKelas(s.kelas);
   return {
-    nis: s.nis, nama: s.nama, kelas: s.kelas, guru1: g[0], guru2: g[1], uploadKe: Number(v[7] || 0),
+    nis: s.nis, nama: s.nama, kelas: s.kelas, guru1: g[0], guru2: g[1], uploadKe: Number(v[7] || 0), kode: v[8] || '',
     pdfUrl: fileUrl(v[1]), kampusUrl: thumbUrl(v[2]), perusahaanUrl: thumbUrl(v[3]),
     ada: { pdf: !!v[1], kampus: !!v[2], perusahaan: !!v[3] },
     waktu: v[4] || '', validasi: v[5] === 'Valid', tglValidasi: v[6] || ''
@@ -162,7 +182,7 @@ function aUpload(req) {
     var sh = sheet(SHEET_KUMPUL), now = new Date().toISOString(), ids, ke;
     if (!cur) {
       ids = ['', '', '']; ids[KINDS[kind] - 1] = file.getId(); ke = 0;
-      sh.appendRow([s.nis, ids[0], ids[1], ids[2], now, '', '', 0]);
+      sh.appendRow([s.nis, ids[0], ids[1], ids[2], now, '', '', 0, newKode()]);
       var last = sh.getLastRow(); sh.getRange(last, 1).setNumberFormat('@').setValue(s.nis);
       cur = { row: last };
     } else {
@@ -176,6 +196,7 @@ function aUpload(req) {
     // Unggahan ke-N: bertambah setiap ada berkas yang diunggah/diganti setelah ketiga berkas lengkap
     if (ids[0] && ids[1] && ids[2]) ke += 1;
     sh.getRange(cur.row, 8).setValue(ke);
+    if (cur.vals && !cur.vals[8]) sh.getRange(cur.row, 9).setValue(newKode()); // baris lama belum punya kode
     sheet(SHEET_RIWAYAT).appendRow([now, s.nis, s.nama, kind, nama, file.getId(), ke]);
     return lembar(s);
   } finally { lock.releaseLock(); }

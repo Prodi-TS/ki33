@@ -91,7 +91,7 @@ const D = (() => { // data demo
 function demoL(nis) {
   const s = D.sis.find(x => x[0] === nis); if (!s) throw new Error('NIS atau password salah');
   const k = D.k[nis] || {};
-  return { nis, nama: s[1], kelas: s[2], guru1: D.guru[s[2]][0], guru2: D.guru[s[2]][1], uploadKe: k.ke || 0, waktu: k.waktu || '', pdfUrl: k.pdf ? 'https://drive.google.com/file/d/DEMO/view' : '',
+  return { nis, nama: s[1], kelas: s[2], guru1: D.guru[s[2]][0], guru2: D.guru[s[2]][1], uploadKe: k.ke || 0, waktu: k.waktu || '', kode: k.pdf ? 'demo01' : '', pdfUrl: k.pdf ? 'https://drive.google.com/file/d/DEMO/view' : '',
     kampusUrl: k.kampus || '', perusahaanUrl: k.perusahaan || '', ada: { pdf: !!k.pdf, kampus: !!k.kampus, perusahaan: !!k.perusahaan },
     validasi: !!k.valid, tglValidasi: k.tgl || '' };
 }
@@ -101,6 +101,7 @@ async function demoApi(a, d) {
   if (a === 'upload') { const nis = S.token.slice(5); D.k[nis] = D.k[nis] || {}; if (D.k[nis].valid) throw new Error('Laporan sudah divalidasi, tidak bisa diubah');
     const k = D.k[nis]; k[d.kind] = d.kind === 'pdf' ? 'pdf' : 'data:image/jpeg;base64,' + d.data;
     k.waktu = new Date().toISOString(); if (k.pdf && k.kampus && k.perusahaan) k.ke = (k.ke || 0) + 1; return demoL(nis); }
+  if (a === 'buka') { if (d.kode !== 'demo01') throw new Error('Tautan tidak ditemukan'); return { url: 'about:blank#demo-pdf' }; }
   if (a === 'adminLogin') { if (d.password !== 'admin') throw new Error('Password salah (demo: admin)'); return { token: 'demo-admin' }; }
   if (a === 'adminKelas') return Object.keys(D.guru).map(k => ({ kelas: k, guru1: D.guru[k][0], guru2: D.guru[k][1] }));
   if (a === 'adminList') return D.sis.filter(x => x[2] === d.kelas).map(x => { const l = demoL(x[0]); return { nis: l.nis, nama: l.nama, ada: l.ada, validasi: l.validasi, uploadKe: l.uploadKe, pdfUrl: l.pdfUrl }; });
@@ -146,6 +147,19 @@ function viewLogin(tab = 'siswa') {
   };
 }
 
+/* ---------- Tautan pendek ---------- */
+// Tautan pendek memakai alamat web ini sendiri: <alamat>/?p=<kode>. Tetap sama walau PDF diganti siswa.
+function linkLaporan(d) {
+  if (!d.kode) return d.pdfUrl; // cadangan untuk data lama yang belum punya kode
+  return location.origin + location.pathname.replace(/index\.html$/, '') + '?p=' + d.kode;
+}
+async function viewBuka(kode) {
+  $('#hRight').innerHTML = '';
+  $('#app').innerHTML = '<div class="card" style="max-width:420px;margin:30px auto;text-align:center">Mengalihkan ke laporan…<p class="err" id="err"></p></div>';
+  try { const r = await api('buka', { kode }); location.replace(r.url); }
+  catch (e) { $('#err').textContent = e.message; }
+}
+
 /* ---------- Lembar cetak ---------- */
 function sheetHTML(d) {
   return `<section class="sheet">
@@ -160,8 +174,8 @@ function sheetHTML(d) {
     <figure><img src="${esc(d.perusahaanUrl)}" alt=""><figcaption>Kunjungan ke Perusahaan</figcaption></figure>
   </div>
   <h4>B. Laporan Kunjungan (PDF)</h4>
-  <div class="lap"><div class="qr" data-url="${esc(d.pdfUrl)}"></div>
-    <div><div>Pindai kode QR untuk membuka laporan.</div><div class="u">${esc(d.pdfUrl)}</div></div></div>
+  <div class="lap"><div class="qr" data-url="${esc(linkLaporan(d))}"></div>
+    <div><div>Pindai kode QR untuk membuka laporan.</div><div class="u">${esc(linkLaporan(d))}</div></div></div>
   <h4>C. Validasi Guru Pendamping</h4>
   <table class="val"><tr><th style="width:5%">No</th><th style="width:33%">Nama Guru Pendamping</th><th style="width:20%">Tanggal</th><th>Tanda Tangan</th></tr>
   <tr><td class="ttd" style="text-align:center">1</td><td>${esc(d.guru1 || '..........................................')}</td><td>${d.validasi ? esc(tgl(d.tglValidasi)) : ''}</td><td></td></tr>
@@ -237,7 +251,8 @@ async function viewAdmin(kelas) {
   document.querySelectorAll('[data-v]').forEach(b => b.onclick = async () => { try { await api('setValidasi', { nis: b.dataset.v, valid: b.dataset.on === '1' }); viewAdmin(kelas); } catch (e) { alert(e.message); } });
 }
 
-function route() { setRight(); if (!S.token) return viewLogin(); S.role === 'admin' ? viewAdmin() : viewSiswa(); }
+function route() { const p = new URLSearchParams(location.search).get('p'); if (p) return viewBuka(p);
+  setRight(); if (!S.token) return viewLogin(); S.role === 'admin' ? viewAdmin() : viewSiswa(); }
 route();
 </script>
 </body>
