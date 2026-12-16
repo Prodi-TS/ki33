@@ -5,5 +5,8 @@ window.CONFIG = {
   SEKOLAH: 'SMK Telkom Jakarta',
   TAHUN_AJARAN: '2026/2027',
   ANGKATAN: '34',
-  JUDUL: 'Kunjungan Industri'
+  JUDUL: 'Kunjungan Industri',
+  // ID file panduan di Google Drive (file harus dibagikan "siapa saja dengan link")
+  PANDUAN_ID: '1C3uAbyUA7QTlZE7meDEQ8ruoYPsDRJJ_',
+  PANDUAN_JUDUL: 'Panduan Laporan Kunjungan Industri XI 2627'
 };

@@ -33,6 +33,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
 table.t{width:100%;border-collapse:collapse}table.t th,table.t td{padding:8px;border-bottom:1px solid var(--line);text-align:left;font-size:14px}
 .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.bar>*{flex:1;min-width:160px}.bar button{flex:none}
 
+.pandu{max-width:860px;margin:0 auto 24px}
+.pandu .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.pandu a.btn{display:inline-block;font:inherit;font-weight:600;padding:9px 16px;border-radius:8px;background:#fff;color:var(--ink);border:1px solid #cbd5e1;text-decoration:none}
+.pandu iframe{width:100%;height:75vh;min-height:420px;border:1px solid var(--line);border-radius:8px;margin-top:12px;background:#fff}
 /* ===== Lembar cetak ===== */
 .sheet{background:#fff;width:210mm;min-height:297mm;margin:0 auto 16px;padding:14mm 16mm;border:1px solid var(--line);font:12pt/1.4 "Times New Roman",serif;color:#000;page-break-after:always}
 .sheet .kop{text-align:center;border-bottom:3px double #000;padding-bottom:6px;margin-bottom:12px}
@@ -131,6 +135,21 @@ function setRight() {
 }
 const demoBanner = () => DEMO ? '<div class="demo">MODE DEMO – data contoh, tidak tersimpan. Login siswa: NIS 2400001, password 2400001. Panitia: password <b>admin</b>.</div>' : '';
 
+/* ---------- Panduan (halaman depan) ---------- */
+function panduanCard() {
+  if (!C.PANDUAN_ID) return;
+  const id = encodeURIComponent(C.PANDUAN_ID), judul = esc(C.PANDUAN_JUDUL || 'Panduan');
+  const d = document.createElement('div'); d.className = 'card pandu';
+  d.innerHTML = `<h2>📘 ${judul}</h2><div style="color:var(--mut)">Baca panduan sebelum mengunggah laporan.</div>
+    <div class="row"><button id="pv">Lihat panduan</button>
+    <a class="btn" href="https://drive.google.com/uc?export=download&id=${id}" target="_blank" rel="noopener">Unduh PDF</a>
+    <a class="btn" href="https://drive.google.com/file/d/${id}/view" target="_blank" rel="noopener">Buka di tab baru</a></div><div id="pf"></div>`;
+  $('#app').appendChild(d);
+  $('#pv').onclick = () => { const f = $('#pf'), buka = !f.firstChild;
+    f.innerHTML = buka ? `<iframe src="https://drive.google.com/file/d/${id}/preview" title="${judul}" loading="lazy"></iframe>` : '';
+    $('#pv').textContent = buka ? 'Tutup panduan' : 'Lihat panduan'; };
+}
+
 /* ---------- Login ---------- */
 function viewLogin(tab = 'siswa') {
   $('#app').innerHTML = `<div class="card" style="max-width:420px;margin:30px auto">${demoBanner()}
@@ -140,6 +159,7 @@ function viewLogin(tab = 'siswa') {
     <p style="color:var(--mut);font-size:13px;margin:6px 0 0">Password awal sama dengan NIS.</p>` :
     `<label>Password guru / panitia</label><input type="password" id="pw" required>`}
     <p class="err" id="err"></p><button style="width:100%;margin-top:8px">Masuk</button></form></div>`;
+  panduanCard();
   document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => viewLogin(b.dataset.t));
   $('#f').onsubmit = async e => {
     e.preventDefault(); const btn = e.target.querySelector('button:last-child'); btn.disabled = true; $('#err').textContent = '';
