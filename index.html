@@ -90,13 +90,14 @@ async function api(action, data = {}) {
   return j.data;
 }
 const D = (() => { // data demo
-  const sis = [['2400001','Contoh Siswa Satu','XI TJKT 1'],['2400002','Contoh Siswa Dua','XI TJKT 1'],['2400003','Contoh Siswa Tiga','XI TJKT 1'],['2400004','Contoh Siswa Empat','XI PPLG 1'],['2400005','Contoh Siswa Lima','XI PPLG 1']];
-  return { sis, guru: { 'XI TJKT 1': ['Bpk. Contoh, S.Kom', 'Ibu Dua, S.T.'], 'XI PPLG 1': ['Bpk. Contoh, S.Kom', ''] }, k: {} };
+  const A = 'Bpk. Contoh, S.Kom', B = 'Ibu Dua, S.T.', Cc = 'Bpk. Tiga, M.T.'; // guru per bus: siswa -> [nis,nama,kelas,guru1,guru2]
+  const sis = [['2400001','Contoh Siswa Satu','XI TJKT 1',A,B],['2400002','Contoh Siswa Dua','XI TJKT 1',A,B],['2400003','Contoh Siswa Tiga','XI TJKT 1',A,B],['2400004','Contoh Siswa Empat','XI PPLG 1',A,B],['2400005','Contoh Siswa Lima','XI PPLG 1',Cc,'']];
+  return { sis, k: {} };
 })();
 function demoL(nis) {
   const s = D.sis.find(x => x[0] === nis); if (!s) throw new Error('NIS atau password salah');
   const k = D.k[nis] || {};
-  return { nis, nama: s[1], kelas: s[2], guru1: D.guru[s[2]][0], guru2: D.guru[s[2]][1], uploadKe: k.ke || 0, waktu: k.waktu || '', kode: k.pdf ? 'demo01' : '', pdfUrl: k.pdf ? 'https://drive.google.com/file/d/DEMO/view' : '',
+  return { nis, nama: s[1], kelas: s[2], guru1: s[3], guru2: s[4], uploadKe: k.ke || 0, waktu: k.waktu || '', kode: k.pdf ? 'demo01' : '', pdfUrl: k.pdf ? 'https://drive.google.com/file/d/DEMO/view' : '',
     kampusUrl: k.kampus || '', perusahaanUrl: k.perusahaan || '', ada: { pdf: !!k.pdf, kampus: !!k.kampus, perusahaan: !!k.perusahaan },
     validasi: !!k.valid, tglValidasi: k.tgl || '' };
 }
@@ -107,13 +108,14 @@ async function demoApi(a, d) {
     const k = D.k[nis]; k[d.kind] = d.kind === 'pdf' ? 'pdf' : 'data:image/jpeg;base64,' + d.data;
     k.waktu = new Date().toISOString(); if (k.pdf && k.kampus && k.perusahaan) k.ke = (k.ke || 0) + 1; return demoL(nis); }
   if (a === 'buka') { if (d.kode !== 'demo01') throw new Error('Tautan tidak ditemukan'); return { url: 'about:blank#demo-pdf' }; }
-  if (a === 'rekapGuru') { const per = {}; D.sis.forEach(x => { const l = demoL(x[0]); (per[l.kelas] = per[l.kelas] || []).push({ nis: l.nis, nama: l.nama, kelas: l.kelas, ada: l.ada, validasi: l.validasi, uploadKe: l.uploadKe }); });
-    const out = {}; Object.keys(D.guru).forEach(k => D.guru[k].filter(Boolean).forEach(n => { const o = out[n] = out[n] || { nama: n, kelas: [], siswa: [] }; if (!o.kelas.includes(k)) { o.kelas.push(k); o.siswa = o.siswa.concat(per[k] || []); } }));
-    return { guru: Object.values(out), tanpaGuru: Object.keys(per).filter(k => !D.guru[k].some(Boolean)).flatMap(k => per[k]) }; }
+  if (a === 'rekapGuru') { const out = {}, tanpa = [];
+    D.sis.forEach(x => { const l = demoL(x[0]), s = { nis: l.nis, nama: l.nama, kelas: l.kelas, ada: l.ada, validasi: l.validasi, uploadKe: l.uploadKe };
+      const ns = [...new Set([x[3], x[4]].filter(Boolean))]; if (!ns.length) return tanpa.push(s);
+      ns.forEach(n => { const o = out[n] = out[n] || { nama: n, kelas: [], siswa: [] }; if (!o.kelas.includes(s.kelas)) o.kelas.push(s.kelas); o.siswa.push(s); }); });
+    return { guru: Object.values(out), tanpaGuru: tanpa }; }
   if (a === 'adminLogin') { if (d.password !== 'admin') throw new Error('Password salah (demo: admin)'); return { token: 'demo-admin' }; }
-  if (a === 'adminKelas') return Object.keys(D.guru).map(k => ({ kelas: k, guru1: D.guru[k][0], guru2: D.guru[k][1] }));
-  if (a === 'adminList') return D.sis.filter(x => x[2] === d.kelas).map(x => { const l = demoL(x[0]); return { nis: l.nis, nama: l.nama, ada: l.ada, validasi: l.validasi, uploadKe: l.uploadKe, pdfUrl: l.pdfUrl }; });
-  if (a === 'setGuru') { D.guru[d.kelas] = [d.guru1, d.guru2]; return true; }
+  if (a === 'adminKelas') return [...new Set(D.sis.map(x => x[2]))].map(k => ({ kelas: k }));
+  if (a === 'adminList') return D.sis.filter(x => x[2] === d.kelas).map(x => { const l = demoL(x[0]); return { nis: l.nis, nama: l.nama, guru1: l.guru1, guru2: l.guru2, ada: l.ada, validasi: l.validasi, uploadKe: l.uploadKe, pdfUrl: l.pdfUrl }; });
   if (a === 'setValidasi') { const k = D.k[d.nis]; if (!k) throw new Error('Siswa belum mengumpulkan'); k.valid = d.valid; k.tgl = d.valid ? new Date().toISOString() : ''; return true; }
   if (a === 'adminLembar') return D.sis.filter(x => x[2] === d.kelas).map(x => demoL(x[0])).filter(l => l.ada.pdf && l.ada.kampus && l.ada.perusahaan);
 }
@@ -281,7 +283,7 @@ async function viewRekapGuru(pilih) {
   const g = pilih != null ? daftar[pilih] : null;
   let isi;
   if (!g) {
-    isi = `<div class="card"><h2>Pilih guru pendamping</h2>${daftar.length ? '' : '<p>Belum ada guru pendamping. Isi nama guru di menu Rekap per kelas.</p>'}
+    isi = `<div class="card"><h2>Pilih guru pendamping</h2>${daftar.length ? '' : '<p>Belum ada guru pendamping. Isi kolom Guru Pendamping 1 dan 2 di sheet Siswa.</p>'}
       <table class="t"><tr><th>Guru pendamping</th><th>Kelas</th><th>Siswa</th><th>Belum mengumpulkan</th></tr>
       ${daftar.map((x, i) => { const b = x.siswa.filter(s => !lengkapS(s)).length; return `<tr style="cursor:pointer" data-g="${i}"><td><a href="#" data-g="${i}">${esc(x.nama)}</a></td><td>${esc(x.kelas.join(', '))}</td><td>${x.siswa.length}</td>
       <td>${b ? `<span class="badge b-warn">${b} siswa</span>` : '<span class="badge b-ok">Semua sudah</span>'}</td></tr>`; }).join('')}</table></div>`;
@@ -307,20 +309,18 @@ async function viewRekapGuru(pilih) {
 /* ---------- Panitia ---------- */
 async function viewAdmin(kelas) {
   let ks; try { ks = await api('adminKelas'); } catch (e) { S = { token: null }; save(); return route(); }
-  kelas = kelas || ks[0]?.kelas; const cur = ks.find(k => k.kelas === kelas) || {};
+  kelas = kelas || ks[0]?.kelas;
   const list = kelas ? await api('adminList', { kelas }) : [];
   const ck = b => b ? '✓' : '–';
   $('#app').innerHTML = `${adminNav('kelas')}<div class="card">${demoBanner()}<h2>Rekap per kelas</h2>
     <div class="bar"><div><label>Kelas</label><select id="kl">${ks.map(k => `<option ${k.kelas === kelas ? 'selected' : ''}>${esc(k.kelas)}</option>`).join('')}</select></div>
-    <div><label>Guru pendamping 1</label><input type="text" id="g1" value="${esc(cur.guru1 || '')}" placeholder="Nama guru pendamping 1"></div>
-    <div><label>Guru pendamping 2</label><input type="text" id="g2" value="${esc(cur.guru2 || '')}" placeholder="Nama guru pendamping 2"></div>
-    <button id="sg">Simpan guru</button><button class="sec" id="pa">Cetak semua lembar</button></div></div>
-    <div class="card"><table class="t"><tr><th>NIS</th><th>Nama</th><th>PDF</th><th>Kampus</th><th>Perusahaan</th><th>Unggahan ke-</th><th>Status</th><th></th></tr>
-    ${list.map(r => { const lg = r.ada.pdf && r.ada.kampus && r.ada.perusahaan; return `<tr><td>${esc(r.nis)}</td><td>${esc(r.nama)}</td><td>${ck(r.ada.pdf)}</td><td>${ck(r.ada.kampus)}</td><td>${ck(r.ada.perusahaan)}</td><td>${r.uploadKe || '–'}</td>
+    <button class="sec" id="pa">Cetak semua lembar</button></div>
+    <p style="color:var(--mut);font-size:13px;margin:10px 0 0">Guru pendamping diatur per siswa (per bus) di Google Sheet, sheet Siswa, kolom Guru Pendamping 1 dan 2.</p></div>
+    <div class="card"><table class="t"><tr><th>NIS</th><th>Nama</th><th>Guru pendamping</th><th>PDF</th><th>Kampus</th><th>Perusahaan</th><th>Unggahan ke-</th><th>Status</th><th></th></tr>
+    ${list.map(r => { const lg = r.ada.pdf && r.ada.kampus && r.ada.perusahaan; return `<tr><td>${esc(r.nis)}</td><td>${esc(r.nama)}</td><td style="font-size:13px">${esc([r.guru1, r.guru2].filter(Boolean).join(' & ') || '–')}</td><td>${ck(r.ada.pdf)}</td><td>${ck(r.ada.kampus)}</td><td>${ck(r.ada.perusahaan)}</td><td>${r.uploadKe || '–'}</td>
     <td>${r.validasi ? '<span class="badge b-ok">Valid</span>' : lg ? '<span class="badge b-warn">Menunggu</span>' : '<span class="badge b-no">Belum lengkap</span>'}</td>
-    <td>${lg ? `<button class="sec" data-v="${esc(r.nis)}" data-on="${r.validasi ? 0 : 1}">${r.validasi ? 'Batalkan' : 'Validasi'}</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="8">Tidak ada siswa.</td></tr>'}</table></div>`;
+    <td>${lg ? `<button class="sec" data-v="${esc(r.nis)}" data-on="${r.validasi ? 0 : 1}">${r.validasi ? 'Batalkan' : 'Validasi'}</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="9">Tidak ada siswa.</td></tr>'}</table></div>`;
   bindNav(); $('#kl').onchange = e => viewAdmin(e.target.value);
-  $('#sg').onclick = async () => { try { await api('setGuru', { kelas, guru1: $('#g1').value.trim(), guru2: $('#g2').value.trim() }); $('#sg').textContent = 'Tersimpan ✓'; } catch (e) { alert(e.message); } };
   $('#pa').onclick = async () => showSheets(await api('adminLembar', { kelas }), () => viewAdmin(kelas));
   document.querySelectorAll('[data-v]').forEach(b => b.onclick = async () => { try { await api('setValidasi', { nis: b.dataset.v, valid: b.dataset.on === '1' }); viewAdmin(kelas); } catch (e) { alert(e.message); } });
 }
