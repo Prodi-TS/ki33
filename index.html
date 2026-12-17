@@ -66,6 +66,8 @@ table.val td.ttd{height:24mm}
 .nb{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:#ff3b30;color:#fff;font-size:12px;font-weight:700;vertical-align:middle}
 .skl ol{margin:8px 0 0 18px;padding:0;line-height:1.6}.skl li{margin-bottom:6px}
 .skl img{width:100%;max-width:880px;height:auto;border-radius:10px;border:1px solid var(--line,#e5e7eb);margin:6px 0 10px;display:block}
+.alur{border:2px solid #d71920}.alur ol{margin:8px 0 0 20px;padding:0;line-height:1.65}.alur li{margin-bottom:6px}
+.tglv{background:#fff4e5;border:1px solid #f5b041;border-radius:10px;padding:10px 14px;margin-top:10px;font-size:15px}.tglv b{font-size:17px;color:#b3261e}
 </style>
 </head>
 <body>
@@ -142,6 +144,20 @@ function setRight() {
 }
 const demoBanner = () => DEMO ? '<div class="demo">MODE DEMO – data contoh, tidak tersimpan. Login siswa: NIS 2400001, password 2400001. Panitia: password <b>admin</b>.</div>' : '';
 
+/* ---------- Alur & jadwal validasi (halaman depan) ---------- */
+function alurCard() {
+  const tg = esc(C.VALIDASI_TGL || '6 – 8 Januari 2027');
+  const d = document.createElement('div'); d.className = 'card alur';
+  d.innerHTML = `<h2>📌 Alur mendapatkan lembar validasi</h2>
+    <ol>
+      <li><b>Lengkapi dulu 3 berkas</b> melalui login siswa di atas: <b>laporan (PDF)</b>, <b>bukti kunjungan kampus</b> (foto), dan <b>bukti kunjungan industri</b> (foto).</li>
+      <li>Setelah ketiganya terunggah, <b>lembar validasi otomatis muncul</b>. Siswa wajib <b>menyimpan dan mencetak (print)</b> lembar tersebut.</li>
+      <li>Bawa lembar yang sudah dicetak, lalu <b>temui guru pendamping masing-masing</b> (nama keduanya tertera di bagian C lembar) untuk <b>meminta validasi (tanda tangan)</b>.</li>
+    </ol>
+    <div class="tglv">⏰ Waktu meminta validasi (tanda tangan guru pendamping):<br><b>${tg}</b><br><span style="color:var(--mut);font-size:13px">Pastikan lembar validasi sudah tercetak sebelum tanggal tersebut.</span></div>`;
+  $('#app').appendChild(d);
+}
+
 /* ---------- Panduan (halaman depan) ---------- */
 function panduanCard() {
   if (!C.PANDUAN_ID) return;
@@ -187,7 +203,7 @@ function viewLogin(tab = 'siswa') {
     <p style="color:var(--mut);font-size:13px;margin:6px 0 0">Password awal sama dengan NIS.</p>` :
     `<label>Password guru / panitia</label><input type="password" id="pw" required>`}
     <p class="err" id="err"></p><button style="width:100%;margin-top:8px">Masuk</button></form></div>`;
-  panduanCard();
+  alurCard(); panduanCard();
   document.querySelectorAll('[data-t]').forEach(b => b.onclick = () => viewLogin(b.dataset.t));
   $('#f').onsubmit = async e => {
     e.preventDefault(); const btn = e.target.querySelector('button:last-child'); btn.disabled = true; $('#err').textContent = '';
