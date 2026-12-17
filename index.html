@@ -61,6 +61,11 @@ table.val td.ttd{height:24mm}
   main{max-width:none;margin:0;padding:0}.sheet{border:0;margin:0;width:auto;min-height:0;padding:0;page-break-after:always}
   @page{size:A4;margin:14mm 16mm}
 }
+
+.skl{margin-top:14px;border-top:1px solid var(--line,#e5e7eb);padding-top:12px}
+.nb{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:#ff3b30;color:#fff;font-size:12px;font-weight:700;vertical-align:middle}
+.skl ol{margin:8px 0 0 18px;padding:0;line-height:1.6}.skl li{margin-bottom:6px}
+.skl img{width:100%;max-width:880px;height:auto;border-radius:10px;border:1px solid var(--line,#e5e7eb);margin:6px 0 10px;display:block}
 </style>
 </head>
 <body>
@@ -145,11 +150,32 @@ function panduanCard() {
   d.innerHTML = `<h2>📘 ${judul}</h2><div style="color:var(--mut)">Baca panduan sebelum mengunggah laporan.</div>
     <div class="row"><button id="pv">Lihat panduan</button>
     <a class="btn" href="https://drive.google.com/uc?export=download&id=${id}" target="_blank" rel="noopener">Unduh PDF</a>
-    <a class="btn" href="https://drive.google.com/file/d/${id}/view" target="_blank" rel="noopener">Buka di tab baru</a></div><div id="pf"></div>`;
+    <a class="btn" href="https://drive.google.com/file/d/${id}/view" target="_blank" rel="noopener">Buka di tab baru</a>
+    ${C.SKILL_ID ? '<button class="sec" id="ps">🤖 Skill Claude pembantu laporan</button>' : ''}</div><div id="pf"></div><div id="ps-box"></div>`;
   $('#app').appendChild(d);
   $('#pv').onclick = () => { const f = $('#pf'), buka = !f.firstChild;
     f.innerHTML = buka ? `<iframe src="https://drive.google.com/file/d/${id}/preview" title="${judul}" loading="lazy"></iframe>` : '';
     $('#pv').textContent = buka ? 'Tutup panduan' : 'Lihat panduan'; };
+  if (C.SKILL_ID && $('#ps')) $('#ps').onclick = () => { const b = $('#ps-box'), buka = !b.firstChild;
+    b.innerHTML = buka ? skillHTML() : ''; };
+}
+function skillHTML() {
+  const id = encodeURIComponent(C.SKILL_ID);
+  return `<div class="skl"><h3 style="margin:0 0 4px">Skill Claude: Pendamping Laporan Kunjungan Industri</h3>
+    <div style="color:var(--mut)">Skill ini membantu Anda menyusun laporan kunjungan industri bersama Claude. Unduh file ZIP-nya, lalu pasang di akun Claude Anda.</div>
+    <div class="row" style="margin-top:8px"><a class="btn" href="https://drive.google.com/uc?export=download&id=${id}" target="_blank" rel="noopener">⬇ Unduh skill (.zip)</a>
+    <a class="btn" href="https://drive.google.com/file/d/${id}/view" target="_blank" rel="noopener">Buka di Drive</a></div>
+    <h4 style="margin:14px 0 0">Cara memasang skill di Claude</h4>
+    <ol>
+      <li><b>Unduh</b> file <code>pendamping-laporan-kunjungan-industri.zip</code> dengan tombol di atas. <b>Jangan diekstrak</b>, biarkan tetap berbentuk ZIP.</li>
+      <li>Buka Claude (aplikasi desktop atau claude.ai) dan login, lalu klik menu <b>Plugins</b> di sidebar kiri <span class="nb">1</span>.</li>
+      <li>Pilih opsi unggah (<i>Upload a plugin</i>) hingga muncul halaman seperti gambar di bawah.</li>
+      <li>Pada kotak <b>Plugin file</b> <span class="nb">2</span>, seret file ZIP tadi ke kotak itu, atau klik <i>browse</i> lalu pilih file ZIP-nya.</li>
+      <li>Setelah nama file muncul, klik tombol <b>Upload</b> <span class="nb">3</span> (tombolnya aktif setelah file dipilih).</li>
+      <li>Selesai kalau skill muncul di daftar Plugins/Skills. Mulai chat baru, lalu minta Claude: <i>“Bantu saya menyusun laporan kunjungan industri.”</i></li>
+    </ol>
+    <img src="img/upload-plugin-langkah.jpg" alt="Langkah mengunggah plugin: 1 menu Plugins, 2 kotak Plugin file, 3 tombol Upload" loading="lazy">
+    <div style="color:var(--mut);font-size:13px">Jika menu Plugins atau tombol unggah tidak muncul, kemungkinan akun sekolah Anda dibatasi oleh admin. Tanyakan ke guru pembimbing. Hanya unggah plugin dari sumber yang Anda percaya.</div></div>`;
 }
 
 /* ---------- Login ---------- */

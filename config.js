@@ -8,5 +8,6 @@ window.CONFIG = {
   JUDUL: 'Kunjungan Industri',
   // ID file panduan di Google Drive (file harus dibagikan "siapa saja dengan link")
   PANDUAN_ID: '1C3uAbyUA7QTlZE7meDEQ8ruoYPsDRJJ_',
+  SKILL_ID: '15wzrpamgDZkNkDM6OoAvGfThkVPnP81z',
   PANDUAN_JUDUL: 'Panduan Laporan Kunjungan Industri XI 2627'
 };
